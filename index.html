@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MiaoTranslator" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>🐱 MiaoTranslator PWA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom, 16px);
+    }
+    .tab-active {
+      border-bottom: 3px solid #818cf8;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .chip-selected {
+      background: #4f46e5;
+      border-color: #6366f1;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-indigo-950/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2 flex items-center justify-between">
+      <h1 class="text-lg font-bold tracking-tight">🐱 MiaoTranslator</h1>
+      <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium">PWA On-Device</span>
+    </div>
+    <nav class="max-w-lg mx-auto grid grid-cols-2 text-sm text-slate-400">
+      <button id="tabBtnAudio" class="py-2.5 text-center tab-active">🎙️ Audio</button>
+      <button id="tabBtnCamera" class="py-2.5 text-center">📷 Fotocamera</button>
+    </nav>
+  </header>
+
+  <main class="max-w-lg mx-auto p-4 space-y-4">
+    <!-- AUDIO TAB -->
+    <section id="tabAudio" class="space-y-4">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span id="audioStatusBadge" class="font-semibold text-slate-400">○ Microfono spento</span>
+          <button id="btnResetAudioCal" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            Profilo: <span id="audioCalCount">0</span> es.
+          </button>
+        </div>
+
+        <canvas id="waveformCanvas" width="360" height="64" class="w-full h-16 rounded-xl bg-slate-950/60"></canvas>
+
+        <div class="text-xs text-slate-400">
+          Rilevatore YAMNet: <span id="audioRawLabel" class="text-slate-200 font-medium">In attesa...</span>
+        </div>
+        <div id="audioError" class="hidden text-xs text-rose-400"></div>
+
+        <button id="btnToggleMic" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm transition">
+          Avvia traduttore live
+        </button>
+
+        <div class="pt-1 space-y-1">
+          <div class="flex justify-between text-xs text-slate-400">
+            <span>Soglia rilevamento felino</span>
+            <span id="sensitivityVal" class="font-bold text-slate-200">28%</span>
+          </div>
+          <input id="sensitivitySlider" type="range" min="12" max="65" value="28" class="w-full accent-indigo-500" />
+        </div>
+      </div>
+
+      <div id="latestAudioCard" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 text-center space-y-2">
+        <div class="text-4xl">🐾</div>
+        <div class="font-semibold text-base">Premi Avvia per iniziare</div>
+        <p class="text-xs text-slate-400">YAMNet gira localmente nel browser, filtra le voci umane e analizza i suoni felini.</p>
+      </div>
+
+      <div id="audioHistoryWrap" class="hidden space-y-2">
+        <h2 class="text-sm font-semibold text-slate-300">Cronologia recente (tocca per correggere)</h2>
+        <div id="audioHistoryList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- CAMERA TAB -->
+    <section id="tabCamera" class="hidden space-y-4">
+      <div class="space-y-2.5">
+        <div class="relative w-full h-[340px] rounded-2xl overflow-hidden bg-black border border-slate-800">
+          <video id="cameraVideo" playsinline muted autoplay class="w-full h-full object-cover"></video>
+          <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <div id="cameraOverlayBadge" class="absolute top-3 left-3 px-2.5 py-1.5 rounded-xl bg-black/65 text-white text-xs font-semibold backdrop-blur">
+            Inquadra il tuo gatto...
+          </div>
+          <div id="cameraStartOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/90 p-6 text-center gap-3">
+            <div class="text-4xl">📷</div>
+            <div class="font-bold text-base">Attiva la fotocamera</div>
+            <p class="text-xs text-slate-400">Rilevamento offline a 2 stadi + riconoscimento del tuo gatto per nome.</p>
+            <button id="btnStartCamera" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">
+              Avvia fotocamera
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCaptureFrame" disabled class="py-3 rounded-xl bg-indigo-600 disabled:opacity-40 font-semibold text-sm">
+            📸 Salva foto (<span id="savedCaptureCount">0</span>)
+          </button>
+          <button id="btnExportJson" class="py-3 rounded-xl bg-slate-800 border border-slate-700 font-semibold text-sm text-slate-200">
+            ⬇️ Esporta JSON
+          </button>
+        </div>
+        <div id="captureBanner" class="hidden text-xs text-emerald-400 font-medium"></div>
+      </div>
+
+      <!-- Vision live status card -->
+      <div id="visionStatusCard" class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl">🔍</span>
+          <div>
+            <div class="font-bold text-sm">Cerco il felino...</div>
+            <div class="text-xs text-slate-400">Avvia la fotocamera per iniziare l'analisi live.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cat Roster -->
+      <div id="catRosterCard" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-2">
+        <div class="text-xs font-semibold text-slate-300">🐾 Anagrafica gatti (tocca per modificare sesso/razza)</div>
+        <div id="catRosterChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Latest Capture -->
+      <div id="latestCaptureWrap" class="hidden"></div>
+
+      <!-- Capture History -->
+      <div id="captureHistoryWrap" class="hidden space-y-2">
+        <div class="flex items-center justify-between pt-1">
+          <h2 class="text-sm font-semibold text-slate-200">Storico scatti (<span id="historyCountLabel">0</span>)</h2>
+          <button id="btnDeleteAllCaptures" class="text-xs text-rose-400 font-semibold">Elimina tutti</button>
+        </div>
+        <div id="captureHistoryList" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Container -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div id="modalContent" class="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-4 space-y-3"></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
